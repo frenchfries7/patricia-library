@@ -61,8 +61,13 @@ export default function Attendance() {
 
     try {
       if (mode === "card") {
+        const upper = q.toUpperCase();
+        const cardNumber = /^\d+$/.test(upper)
+          ? `LIB-${new Date().getFullYear()}-${upper.padStart(3, "0")}`
+          : upper;
+
         const res = await apiRequest(
-          `${ENDPOINTS.members}/${encodeURIComponent(q.toUpperCase())}`,
+          `${ENDPOINTS.members}/${encodeURIComponent(cardNumber)}`,
         );
         setMember(res.data);
       } else {
@@ -287,7 +292,7 @@ export default function Attendance() {
                 {records.length === 0 && (
                   <tr>
                     <td colSpan="4" className="empty">
-                      Wala pang attendance ngayon.
+                      No records found.
                     </td>
                   </tr>
                 )}

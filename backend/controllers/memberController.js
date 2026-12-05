@@ -59,21 +59,49 @@ export const createMember = async (req, res) => {
 };
 export const getMemberByLibraryNumber = async (req, res) => {
   try {
-    const { libraryNumber } = req.params;
+    const raw = req.params.libraryNumber?.trim().toUpperCase();
 
-    const member = await Member.findOne({ libraryNumber });
+    if (!raw) {
+      return res.status(400).json({ message: "Library number is required" });
+    }
+
+    let member = null;
+
+    if (/^\d+$/.test(raw)) {
+      // Kapag puro numero lang ang tinype (hal. "1", "01", "001")
+      const padded = raw.padStart(3, "0");
+      const currentYear = new Date().getFullYear();
+
+      // 1. Unahin munang hanapin sa current year (hal. LIB-2026-001)
+      member = await Member.findOne({
+        libraryNumber: `LIB-${currentYear}-${padded}`,
+      });
+
+      // 2. Kung wala sa current year, hanapin ang pinakabagong card na nagtatapos sa -001
+      if (!member) {
+        member = await Member.findOne({
+          libraryNumber: { $regex: `-${padded}$` },
+        }).sort({ createdAt: -1 });
+      }
+    } else {
+      // Kapag buong card number (LIB-2026-001) o barcode scan (LIB-MEM-...)
+      member = await Member.findOne({
+        $or: [{ libraryNumber: raw }, { barcode: raw }],
+      });
+    }
 
     if (!member) {
       return res.status(404).json({
         message: "Member not found",
       });
     }
+
     return res.status(200).json({
       success: true,
       data: member,
     });
   } catch (error) {
-    console.error("CREATE MEMBER ERROR:", error.message);
+    console.error("GET MEMBER BY LIBRARY NUMBER ERROR:", error.message);
     console.error(error.stack);
     return res.status(500).json({ message: "Internal server error" });
   }
